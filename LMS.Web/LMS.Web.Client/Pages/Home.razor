@@ -1,0 +1,46 @@
+﻿@page "/"
+@using LMS.Domain.Entities
+@inject HttpClient Http
+
+<PageTitle>LMS Home</PageTitle>
+
+<h1>Available Courses</h1>
+
+@if (courses == null)
+{
+    <p><em>Loading courses...</em></p>
+}
+else
+{
+    <div class="row">
+        @foreach (var course in courses)
+        {
+            <div class="col-md-4 mb-4">
+                <div class="card h-100">
+                    <img src="@(course.ThumbnailUrl ?? "https://placehold.co/600x400")" class="card-img-top" alt="@course.Title">
+                    <div class="card-body">
+                        <h5 class="card-title">@course.Title</h5>
+                        <p class="card-text">@course.Description</p>
+                        <p class="text-success fw-bold">$@course.Price</p>
+                        <div class="mt-3">
+                            <a href="/course/@course.Id/curriculum" class="btn btn-outline-primary w-100">
+                                <i class="bi bi-gear-fill"></i> Manage Curriculum
+                            </a>
+                        </div>
+                        <a href="/course/@course.Id" class="btn btn-primary">View Course</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<Course>? courses;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // This calls "GET /api/courses" on your API
+        courses = await Http.GetFromJsonAsync<List<Course>>("api/courses");
+    }
+}

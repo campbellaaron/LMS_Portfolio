@@ -1,0 +1,118 @@
+﻿@page "/course/new"
+@using LMS.Shared.DTOs
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject HttpClient Http
+@inject NavigationManager NavManager
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Create New Course</PageTitle>
+
+@if (isAuthenticated && (isInstructor || isAdmin))
+{
+    // --- 🟢 AUTHORIZED: Show the Form ---
+    <div class="container mt-5">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0">Create a New Course</h3>
+            </div>
+            <div class="card-body">
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+
+                <EditForm Model="@courseModel" OnValidSubmit="HandleSubmit">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Course Title</label>
+                        <InputText class="form-control" placeholder="e.g. Advanced C#" @bind-Value="courseModel.Title" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Description</label>
+                        <InputTextArea class="form-control" rows="4" @bind-Value="courseModel.Description" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Price ($)</label>
+                        <InputNumber class="form-control" @bind-Value="courseModel.Price" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Thumbnail URL</label>
+                        <InputText class="form-control" placeholder="https://..." @bind-Value="courseModel.ThumbnailUrl" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Create Course</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+else if (isAuthenticated)
+{
+    // --- 🔴 LOGGED IN, BUT WRONG ROLE ---
+    <div class="container mt-5">
+        <div class="alert alert-warning text-center">
+            <h3>⛔ Access Denied</h3>
+            <p>You must be an Instructor to view this page.</p>
+            <a href="/" class="btn btn-secondary">Return Home</a>
+        </div>
+    </div>
+}
+else
+{
+    // --- ⚪ NOT LOGGED IN ---
+    <div class="container mt-5">
+        <div class="text-center">
+            <h3>Please Log In</h3>
+            <p>You need to be logged in to access this page.</p>
+            <a href="login" class="btn btn-primary">Go to Login</a>
+        </div>
+    </div>
+}
+
+@code {
+    private CourseFormModel courseModel = new();
+    private string errorMessage = "";
+
+    // Security Flags
+    private bool isAuthenticated = false;
+    private bool isInstructor = false;
+    private bool isAdmin = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Get the current user state
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+
+        // 2. Check if they are logged in
+        isAuthenticated = user.Identity?.IsAuthenticated ?? false;
+
+        // 3. Check their Role
+        if (isAuthenticated)
+        {
+            isInstructor = user.IsInRole("Instructor");
+            isAdmin = user.IsInRole("Admin");
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        var response = await Http.PostAsJsonAsync("api/courses", courseModel);
+
+        if (response.IsSuccessStatusCode)
+        {
+            NavManager.NavigateTo("/");
+        }
+        else
+        {
+            errorMessage = "Failed to create course.";
+        }
+    }
+}

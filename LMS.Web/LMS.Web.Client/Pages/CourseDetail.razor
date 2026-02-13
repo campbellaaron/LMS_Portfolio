@@ -1,0 +1,35 @@
+﻿@page "/course/{Id:guid}"
+@using LMS.Domain.Entities
+@inject HttpClient Http
+
+<PageTitle>Course Detail</PageTitle>
+
+@if (course == null)
+{
+    <p><em>Loading course details...</em></p>
+}
+else
+{
+    <div class="card mb-4">
+        <img src="@(course.ThumbnailUrl ?? "https://placehold.co/600x400")" class="card-img-top" alt="@course.Title">
+        <div class="card-body">
+        <h2 class="card-title)">@course.Title</h2>
+        <p class="card-text">@course.Description</p>
+        <p class="text-success fw-bold">$@course.Price</p>
+        <button class="btn btn-primary">Enroll Now</button>
+        </div>
+    </div>
+}
+
+@code {
+
+    [Parameter]
+    public Guid Id { get; set; }
+    private Course? course;
+    protected override async Task OnInitializedAsync()
+    {
+        // This calls "GET /api/courses/{id}" on your API
+        course = await Http.GetFromJsonAsync<Course>($"api/courses/{Id}");
+    }
+
+}

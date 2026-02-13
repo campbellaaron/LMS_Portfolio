@@ -1,0 +1,234 @@
+﻿@page "/course/{CourseId:guid}/curriculum"
+@using LMS.Shared.DTOs
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = "Instructor, Admin")]
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavManager
+
+<PageTitle>Edit Curriculum</PageTitle>
+
+<div class="container mt-4">
+    @if (course == null)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Loading course details...</p>
+        </div>
+    } else
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+            <div>
+                <h2 class="mb-0">@course.Title</h2>
+                <p class="text-muted mb-0">Curriculum Manager</p>
+            </div>
+
+            <div class="d-flex gap-2">
+                <a href="/" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back
+                </a>
+                @if (!isAddingSection)
+                {
+                    <button class="btn btn-primary" @onclick="() => isAddingSection = true">
+                        <i class="bi bi-plus-lg"></i> Add Section
+                    </button>
+                }
+            </div>
+        </div>
+        @if (isAddingSection)
+        {
+            <div class="card mb-4 border-primary shadow-sm">
+                <div class="card-header bg-primary text-white">Add New Section</div>
+                <div class="card-body bg-light">
+                    <label class="form-label fw-bold">Section Title</label>
+                    <div class="input-group">
+                        <input @bind="newSectionTitle" class="form-control" placeholder="e.g. Chapter 1: Introduction" />
+                        <button class="btn btn-success" @onclick="SaveSection">Save Section</button>
+                        <button class="btn btn-outline-secondary" @onclick="() => isAddingSection = false">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (course.Sections.Any())
+        {
+            <div class="accordion" id="curriculumAccordion">
+                @foreach (var module in course.Sections)
+                {
+                    <div class="accordion-item mb-3 border rounded shadow-sm">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed bg-light" type="button" data-bs-toggle="collapse" data-bs-target="#sec-@module.Id">
+                                <strong>@module.Title</strong>
+                            </button>
+                        </h2>
+                        <div id="sec-@module.Id" class="accordion-collapse collapse show">
+                            <div class="accordion-body">
+
+                                <ul class="list-group list-group-flush mb-3">
+                                    @foreach (var lesson in module.Lessons)
+                                    {
+                                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>
+                                                @if (lesson.Type == "Video")
+                                                {
+                                                    <i class="bi bi-play-circle-fill text-primary me-2"></i>
+                                                }
+                                                else if (lesson.Type == "Article")
+                                                {
+                                                    <i class="bi bi-file-text-fill text-warning me-2"></i>
+                                                }
+                                                else if (lesson.Type == "Quiz")
+                                                {
+                                                    <i class="bi bi-question-circle-fill text-success me-2"></i>
+                                                }
+
+                                                @lesson.Title
+                                            </span>
+                                            <span class="badge bg-secondary rounded-pill">@lesson.Type</span>
+                                        </li>
+                                    }
+                                    @if (!module.Lessons.Any())
+                                    {
+                                        <li class="list-group-item text-muted fst-italic text-center py-3">
+                                            No lessons in this chapter yet.
+                                        </li>
+                                    }
+                                </ul>
+
+                                <div class="card-footer bg-white border-top-0">
+                                    @if (activeSectionId == module.Id)
+                                    {
+                                        <div class="input-group">
+                                            <select @bind="newLessonType" class="form-select form-select-sm" style="max-width: 100px;">
+                                                <option value="Video">Video</option>
+                                                <option value="Article">Article</option>
+                                                <option value="Quiz">Quiz</option>
+                                            </select>
+                                            <input @bind="newLessonTitle" class="form-control form-control-sm" placeholder="Lesson Title..." />
+                                            <button class="btn btn-sm btn-success" @onclick="() => SaveLesson(module.Id)">Save</button>
+                                            <button class="btn btn-sm btn-outline-secondary" @onclick="CancelAddLesson">Cancel</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="d-flex justify-content-end">
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="() => InitiateAddLesson(module.Id)">
+                                                <i class="bi bi-plus-circle"></i> Add Lesson
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-info text-center py-5 shadow-sm">
+                <h4><i class="bi bi-journal-album"></i> This course is empty!</h4>
+                <p>Click the <strong>"Add Section"</strong> button above to start building your course.</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid CourseId { get; set; }
+    private CourseCurriculumDto? course;
+
+    // UI State
+    private bool isAddingSection = false;
+    private string newSectionTitle = "";
+
+    private Guid? activeSectionId = null; // Tracks WHICH section is adding a lesson
+    private string newLessonTitle = "";
+    private string newLessonType = "Video"; // Default value
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCurriculum();
+    }
+
+    private async Task LoadCurriculum()
+    {
+        try
+        {
+            course = await Http.GetFromJsonAsync<CourseCurriculumDto>($"api/courses/{CourseId}/curriculum");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading curriculum: {ex.Message}");
+        }
+    }
+
+    private async Task SaveSection()
+    {
+        if (string.IsNullOrWhiteSpace(newSectionTitle)) return;
+
+        // 1. GRAB THE KEY: Get the token we saved during Login
+        var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
+
+        // 2. WEAR THE KEY: Attach it to the Authorization Header
+        Http.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        // 3. SEND THE REQUEST
+        var payload = new CreateSectionDto { Title = newSectionTitle };
+        var response = await Http.PostAsJsonAsync($"api/courses/{CourseId}/sections", payload);
+
+        if (response.IsSuccessStatusCode)
+        {
+            // Success! Reset UI
+            newSectionTitle = "";
+            isAddingSection = false;
+            await LoadCurriculum();
+        }
+        else
+        {
+            // Debugging: Show exactly why it failed
+            var errorBody = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"Failed to save section: {response.StatusCode} - {errorBody}");
+        }
+    }
+
+    private void InitiateAddLesson(Guid sectionId)
+    {
+        activeSectionId = sectionId;
+        newLessonTitle = ""; // Clear previous input
+        newLessonType = "Video"; // Reset to default when opening
+    }
+
+    private void CancelAddLesson()
+    {
+        activeSectionId = null;
+        newLessonTitle = "";
+    }
+
+    private async Task SaveLesson(Guid sectionId)
+    {
+        if (string.IsNullOrWhiteSpace(newLessonTitle)) return;
+
+        var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
+        Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        // USE THE VARIABLE HERE:
+        var payload = new CreateLessonDto { Title = newLessonTitle, Type = newLessonType };
+
+        var response = await Http.PostAsJsonAsync($"api/courses/{CourseId}/sections/{sectionId}/lessons", payload);
+
+        if (response.IsSuccessStatusCode)
+        {
+            activeSectionId = null;
+            newLessonTitle = "";
+            await LoadCurriculum();
+        }
+        else
+        {
+            Console.WriteLine($"Failed to add lesson: {response.StatusCode}");
+        }
+    }
+}

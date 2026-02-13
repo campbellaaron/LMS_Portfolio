@@ -1,0 +1,76 @@
+﻿@page "/login"
+@using LMS.Web.Client.Models
+@using LMS.Web.Client.Auth
+@using Microsoft.AspNetCore.Components.Authorization
+@inject HttpClient Http
+@inject NavigationManager NavManager
+@inject AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Login</PageTitle>
+
+<div class="mt-5 container">
+    <div class="card mx-auto shadow" style="max-width: 400px;">
+        <div class="card-body p-4">
+            <h3 class="text-center mb-4">Instructor Login</h3>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+
+            <EditForm Model="@loginRequest" OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label class="form-label">Email</label>
+                    <InputText class="form-control" @bind-Value="loginRequest.Email" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Password</label>
+                    <InputText type="password" class="form-control" @bind-Value="loginRequest.Password" />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Log In</button>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginRequest loginRequest = new();
+    private string errorMessage = "";
+
+    private async Task HandleLogin()
+    {
+        errorMessage = "";
+        Console.WriteLine("🚀 LOGIN PAGE: sending request...");
+
+        var response = await Http.PostAsJsonAsync("login", loginRequest);
+
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<LoginResponse>();
+            Console.WriteLine($"🚀 LOGIN PAGE: Success! Token received (Length: {result.AccessToken.Length})");
+
+            // --- THE MISSING LINK ---
+            if (AuthStateProvider is CustomAuthStateProvider customProvider)
+            {
+                Console.WriteLine("🚀 LOGIN PAGE: Calling Auth Provider to save token...");
+                await customProvider.MarkUserAsAuthenticated(result.AccessToken);
+                Console.WriteLine("🚀 LOGIN PAGE: Auth Provider finished.");
+                NavManager.NavigateTo("/");
+            }
+            else
+            {
+                Console.WriteLine("❌ LOGIN PAGE: Error! AuthStateProvider is NOT CustomAuthStateProvider.");
+                errorMessage = "Internal Auth Error: Provider mismatch.";
+            }
+        }
+        else
+        {
+            Console.WriteLine("❌ LOGIN PAGE: Request failed.");
+            errorMessage = "Invalid login attempt.";
+        }
+    }
+}
