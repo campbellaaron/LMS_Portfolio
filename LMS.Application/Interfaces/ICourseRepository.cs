@@ -18,5 +18,6 @@ namespace LMS.Application.Interfaces
         Task<Course?> GetCourseWithCurriculumAsync(Guid courseId);
         Task AddSectionAsync(Section section);
         Task AddLessonAsync(Lesson lesson);
+        Task UpdateLessonAsync(Lesson lesson);
     }
 }

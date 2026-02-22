@@ -37,4 +37,20 @@ namespace LMS.Shared.DTOs
     {
         public string Title { get; set; } = string.Empty;
     }
+
+    public class UpdateLessonDto
+    {
+        public string Title { get; set; } = string.Empty;
+        public string? ContentText { get; set; } // For Articles
+        public string? VideoUrl { get; set; }    // For Videos
+    }
+
+    public class LessonDetailDto
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+        public string? ContentText { get; set; }
+        public string? VideoUrl { get; set; }
+    }
 }

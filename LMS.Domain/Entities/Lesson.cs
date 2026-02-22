@@ -24,7 +24,7 @@ namespace LMS.Domain.Entities
     public enum LessonType
     {
         Video,
-        Text,
+        Article,
         Quiz
     }
 }

@@ -87,6 +87,9 @@
                                                 @lesson.Title
                                             </span>
                                             <span class="badge bg-secondary rounded-pill">@lesson.Type</span>
+                                            <a href="/course/@CourseId/lesson/@lesson.Id" class="btn btn-sm btn-outline-dark ms-2">
+                                                <i class="bi bi-pencil-square"></i> Edit Content
+                                            </a>
                                         </li>
                                     }
                                     @if (!module.Lessons.Any())
@@ -182,14 +185,18 @@
 
         if (response.IsSuccessStatusCode)
         {
-            // Success! Reset UI
             newSectionTitle = "";
             isAddingSection = false;
             await LoadCurriculum();
         }
+        else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // The token expired while creating a section!
+            await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "authToken");
+            NavManager.NavigateTo("/login");
+        }
         else
         {
-            // Debugging: Show exactly why it failed
             var errorBody = await response.Content.ReadAsStringAsync();
             Console.WriteLine($"Failed to save section: {response.StatusCode} - {errorBody}");
         }
@@ -225,6 +232,12 @@
             activeSectionId = null;
             newLessonTitle = "";
             await LoadCurriculum();
+        }
+        else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // The token expired while creating a lesson!
+            await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "authToken");
+            NavManager.NavigateTo("/login");
         }
         else
         {

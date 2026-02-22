@@ -1,0 +1,180 @@
+﻿@page "/course/{CourseId:guid}/lesson/{LessonId:guid}"
+@using LMS.Web.Client.Services
+@using LMS.Shared.DTOs
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavigationManager
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>Edit Lesson</h3>
+        <button class="btn btn-outline-secondary" @onclick="GoBack">Back to Curriculum</button>
+    </div>
+
+    @if (lesson == null)
+    {
+        <p>Loading...</p>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Lesson Title</label>
+                    <input class="form-control" @bind="lesson.Title" />
+                </div>
+
+                @if (lessonType == "Article")
+                {
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Article Content</label>
+
+                        <RadzenHtmlEditor @bind-Value="lesson.ContentText" style="height: 400px; width: 100%;">
+                            <RadzenHtmlEditorUndo />
+                            <RadzenHtmlEditorRedo />
+                            <RadzenHtmlEditorSeparator />
+                            <RadzenHtmlEditorBold />
+                            <RadzenHtmlEditorItalic />
+                            <RadzenHtmlEditorUnderline />
+                            <RadzenHtmlEditorSeparator />
+                            <RadzenHtmlEditorLink />
+                            <RadzenHtmlEditorUnlink />
+                        </RadzenHtmlEditor>
+                    </div>
+                }
+                else if (lessonType == "Video")
+                {
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">YouTube Video URL</label>
+                        <input @bind="lesson.VideoUrl" class="form-control" placeholder="https://www.youtube.com/watch?v=..." />
+
+                        @if (!string.IsNullOrEmpty(lesson.VideoUrl))
+                        {
+                            var embedUrl = GetYouTubeEmbedUrl(lesson.VideoUrl);
+
+                            <div class="mt-3 p-3 bg-light rounded shadow-sm">
+                                <p class="mb-2 text-muted fw-bold">Video Preview:</p>
+
+                                @if (!string.IsNullOrEmpty(embedUrl))
+                                {
+                                    <div class="ratio ratio-16x9">
+                                        <iframe src="@embedUrl"
+                                                title="YouTube video player"
+                                                frameborder="0"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowfullscreen>
+                                        </iframe>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <a href="@lesson.VideoUrl" target="_blank">@lesson.VideoUrl</a>
+                                    <div class="form-text text-warning mt-1">
+                                        <i class="bi bi-exclamation-triangle"></i> Preview only supports standard YouTube URLs right now.
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary" @onclick="SaveLesson">
+                        <i class="bi bi-save"></i> Save Changes
+                    </button>
+                    @if (!string.IsNullOrEmpty(statusMessage))
+                    {
+                        <span class="text-success align-self-center">@statusMessage</span>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid CourseId { get; set; }
+    [Parameter] public Guid LessonId { get; set; }
+
+    private UpdateLessonDto? lesson { get; set; }
+    private string lessonType = "";
+    private string statusMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var detail = await Http.GetFromJsonAsync<LessonDetailDto>($"api/courses/{CourseId}/lessons/{LessonId}");
+            if (detail != null)
+            {
+                lesson = new UpdateLessonDto
+                {
+                    Title = detail.Title,
+                    ContentText = detail.ContentText,
+                    VideoUrl = detail.VideoUrl
+                };
+                lessonType = detail.Type;
+            }
+        }
+        catch (Exception ex) { Console.WriteLine(ex.Message); }
+    }
+
+    private async Task SaveLesson()
+    {
+        if (lesson == null) return;
+
+        var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "authToken");
+        Http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await Http.PutAsJsonAsync($"api/courses/{CourseId}/lessons/{LessonId}", lesson);
+
+        if (response.IsSuccessStatusCode)
+        {
+            statusMessage = "Saved successfully!";
+            StateHasChanged();
+            await Task.Delay(2000);
+            statusMessage = "";
+        }
+        else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            // 🚨 THE TOKEN IS DEAD. Clear it and redirect to login!
+            await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "authToken");
+            NavigationManager.NavigateTo("/login");
+        }
+        else
+        {
+            var errorBody = await response.Content.ReadAsStringAsync();
+            statusMessage = $"Error: {response.StatusCode} - {errorBody}";
+        }
+    }
+
+    // Helper method to convert standard YouTube links into Embed links
+    private string GetYouTubeEmbedUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "";
+
+        string videoId = "";
+
+        // Handle standard "youtube.com/watch?v=ID"
+        if (url.Contains("youtube.com/watch?v="))
+        {
+            videoId = url.Split("v=")[1].Split('&')[0];
+        }
+        // Handle shortened "youtu.be/ID"
+        else if (url.Contains("youtu.be/"))
+        {
+            videoId = url.Split("youtu.be/")[1].Split('?')[0];
+        }
+
+        if (!string.IsNullOrEmpty(videoId))
+        {
+            return $"https://www.youtube.com/embed/{videoId}";
+        }
+
+        return ""; // Return empty if we couldn't figure it out
+    }
+
+    private void GoBack() => NavigationManager.NavigateTo($"/course/{CourseId}/curriculum");
+}

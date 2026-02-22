@@ -176,5 +176,49 @@ namespace LMS.API.Controllers
             await _repository.AddLessonAsync(newLesson);
             return Ok(new LessonDto { Id = newLesson.Id, Title = newLesson.Title, Type = newLesson.Type.ToString(), OrderIndex = newLesson.OrderIndex });
         }
-     }
+
+        [HttpPut("{courseId}/lessons/{lessonId}")]
+        [Authorize]
+        public async Task<ActionResult> UpdateLesson(Guid courseId, Guid lessonId, UpdateLessonDto request)
+        {
+            var course = await _repository.GetCourseWithCurriculumAsync(courseId);
+            if (course == null) return NotFound("Course not found.");
+
+            var lesson = course.Sections.SelectMany(s => s.Lessons).FirstOrDefault(l => l.Id == lessonId);
+            if (lesson == null) return NotFound("Lesson not found.");
+
+            var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var userId = Guid.Parse(userIdString!);
+            if (course.InstructorId != userId && !User.IsInRole("Admin"))
+            {
+                return Forbid();
+            }
+
+            lesson.Title = request.Title;
+            lesson.ContentText = request.ContentText;
+            lesson.VideoUrl = request.VideoUrl;
+
+            await _repository.UpdateLessonAsync(lesson);
+            return NoContent();
+        }
+
+        [HttpGet("{courseId}/lessons/{lessonId}")]
+        public async Task<ActionResult<LessonDetailDto>> GetLessonDetail(Guid courseId, Guid lessonId)
+        {
+            var course = await _repository.GetCourseWithCurriculumAsync(courseId);
+            if (course == null) return NotFound("Course not found.");
+
+            var lesson = course.Sections.SelectMany(s => s.Lessons).FirstOrDefault(l => l.Id == lessonId);
+            if (lesson == null) return NotFound("Lesson not found.");
+            var dto = new LessonDetailDto
+            {
+                Id = lesson.Id,
+                Title = lesson.Title,
+                Type = lesson.Type.ToString(),
+                ContentText = lesson.ContentText,
+                VideoUrl = lesson.VideoUrl
+            };
+            return Ok(dto);
+        }
+    }
 }

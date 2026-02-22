@@ -1,4 +1,5 @@
-﻿@using Microsoft.AspNetCore.Components.Authorization
+﻿@using LMS.Web.Client.Auth
+@using Microsoft.AspNetCore.Components.Authorization
 @using LMS.Web.Client.Layout
 @using LMS.Web.Client.Pages
 
@@ -7,14 +8,21 @@
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
                 <NotAuthorized>
-                    <div class="container mt-4">
-                        <div class="alert alert-warning">
-                            <h3>Access Denied</h3>
-                            <p>You must be logged in to view this page.</p>
-                            <a href="login" class="btn btn-primary">Go to Login</a>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <div class="container mt-5">
+                        <div class="alert alert-warning shadow-sm">
+                            <h3 class="alert-heading"><i class="bi bi-shield-lock"></i> Access Denied</h3>
+                            <p>You do not have Instructor permissions to view this page.</p>
+                            <a href="/" class="btn btn-outline-dark">Return Home</a>
                         </div>
                     </div>
-                </NotAuthorized>
+                }
+            </NotAuthorized>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="@routeData" Selector="h1" />
         </Found>

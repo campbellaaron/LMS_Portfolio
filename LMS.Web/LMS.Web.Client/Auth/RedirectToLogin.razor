@@ -1,0 +1,9 @@
+﻿@inject NavigationManager NavManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        // The 'true' forces a full page reload to clear any stale state
+        NavManager.NavigateTo("/login", true);
+    }
+}

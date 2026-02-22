@@ -74,5 +74,11 @@ namespace LMS.Infrastructure.Repositories
             await _context.Lessons.AddAsync(lesson);
             await _context.SaveChangesAsync();
         }
+
+        public async Task UpdateLessonAsync(Lesson lesson)
+        {
+            _context.Lessons.Update(lesson);
+            await _context.SaveChangesAsync();
+        }
     }
 }
